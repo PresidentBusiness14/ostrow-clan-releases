@@ -61,3 +61,4 @@ jobs:
             windows-private-fresh.json
             windows-private-settings.png
             windows-private-failure.png
+            windows-private-in-app-failure.png
