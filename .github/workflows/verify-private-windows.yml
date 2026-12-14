@@ -1,0 +1,63 @@
+name: Verify private Windows updates
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [upgrade, fresh]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install verification tools
+        run: npm install --no-audit --no-fund playwright@1.62.1
+      - name: Authenticate and verify private installers
+        env:
+          OSTROW_TEST_READER_JSON: ${{ secrets.OSTROW_TEST_READER_JSON }}
+          OSTROW_TEST_READER_EMAIL: ${{ secrets.OSTROW_TEST_READER_EMAIL }}
+        run: node windows-private-download.mjs
+      - name: Test actual desktop behavior
+        env:
+          OSTROW_TEST_READER_JSON: ${{ secrets.OSTROW_TEST_READER_JSON }}
+          OSTROW_TEST_READER_EMAIL: ${{ secrets.OSTROW_TEST_READER_EMAIL }}
+        run: node windows-private-verify.mjs ${{ matrix.scenario }} --allow-server
+      - name: Run embedded source tests
+        shell: pwsh
+        run: |
+          & 'C:\Program Files\7-Zip\7z.exe' x -y -oembedded candidate/Ostrow-Clan-Setup-0.2.1.exe '$DOCUMENTS/*'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract editable source' }
+          $source = Join-Path $PWD 'embedded\$DOCUMENTS\Ostrow Clan\Customize with Codex'
+          npm test --prefix "$source"
+          if ($LASTEXITCODE -ne 0) { throw 'Embedded source tests failed' }
+      - name: Capture fictional failure screen
+        if: failure()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+          $graphics = [System.Drawing.Graphics]::FromImage($image)
+          $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $image.Save((Join-Path $PWD 'windows-private-failure.png'))
+          $graphics.Dispose(); $image.Dispose()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: private-windows-${{ matrix.scenario }}
+          path: |
+            windows-private-upgrade.json
+            windows-private-fresh.json
+            windows-private-settings.png
+            windows-private-failure.png
