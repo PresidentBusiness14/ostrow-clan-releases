@@ -23,7 +23,7 @@ if(existsSync(join(profile,'household.sqlite'))||existsSync(join(profile,'ostrow
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const digest=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
 function install(file){execFileSync('powershell.exe',['-NoProfile','-Command',
-  '$p=Start-Process -FilePath $env:OSTROW_CI_INSTALLER -ArgumentList @("/S","--updated") -PassThru; if(-not $p.WaitForExit(120000)-or $p.ExitCode-ne 0){throw "Installer failed"}'],
+  '$p=Start-Process -FilePath $env:OSTROW_CI_INSTALLER -ArgumentList @("/S","--updated") -PassThru; if (-not $p.WaitForExit(120000) -or $p.ExitCode -ne 0) { throw "Installer failed" }'],
   {env:{...process.env,OSTROW_CI_INSTALLER:file},stdio:'pipe',timeout:150000});}
 function executable(){return execFileSync('powershell.exe',['-NoProfile','-Command',
   "Get-ChildItem ($env:LOCALAPPDATA+'\\Programs') -Filter 'Ostrow Clan.exe' -Recurse | Select-Object -First 1 -ExpandProperty FullName"],{encoding:'utf8'}).trim();}
