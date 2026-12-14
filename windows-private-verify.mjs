@@ -88,8 +88,9 @@ try{
   assert.equal(await app.evaluate(({app})=>app.getVersion()),'0.2.0');assert.deepEqual(financial(await state()),before);
   await page.getByRole('link',{name:'Settings',exact:true}).click();await page.getByRole('heading',{name:'App updates',exact:true}).waitFor();
   await page.getByRole('button',{name:'Check for updates',exact:true}).click();
-  await page.waitForFunction(async()=>['available','ready','error'].includes((await window.householdDesktop.updateInfo()).update.phase),null,{timeout:45000});
-  let info=await page.evaluate(()=>window.householdDesktop.updateInfo());console.log('Update check result '+JSON.stringify(info));assert.notEqual(info.update.phase,'error','Private check failed');assert.equal(info.update.version,'0.2.1');
+  let info;
+  for(let n=0;n<90;n++){info=await page.evaluate(()=>window.householdDesktop.updateInfo());if(['available','ready','error','up-to-date'].includes(info.update.phase))break;await sleep(500);}
+  console.log('Update check result '+JSON.stringify(info));assert.notEqual(info.update.phase,'error','Private check failed');assert.equal(info.update.version,'0.2.1');
   if(info.update.phase!=='ready')await page.getByRole('button',{name:'Download update',exact:true}).click();
   await page.getByRole('button',{name:'Restart and install',exact:true}).waitFor({timeout:180000});
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{
