@@ -89,7 +89,7 @@ try{
   await page.getByRole('link',{name:'Settings',exact:true}).click();await page.getByRole('heading',{name:'App updates',exact:true}).waitFor();
   await page.getByRole('button',{name:'Check for updates',exact:true}).click();
   await page.waitForFunction(async()=>['available','ready','error'].includes((await window.householdDesktop.updateInfo()).update.phase),null,{timeout:45000});
-  let info=await page.evaluate(()=>window.householdDesktop.updateInfo());assert.notEqual(info.update.phase,'error','Private check failed');assert.equal(info.update.version,'0.2.1');
+  let info=await page.evaluate(()=>window.householdDesktop.updateInfo());console.log('Update check result '+JSON.stringify(info));assert.notEqual(info.update.phase,'error','Private check failed');assert.equal(info.update.version,'0.2.1');
   if(info.update.phase!=='ready')await page.getByRole('button',{name:'Download update',exact:true}).click();
   await page.getByRole('button',{name:'Restart and install',exact:true}).waitFor({timeout:180000});
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{
@@ -109,4 +109,7 @@ try{
   await page.getByRole('link',{name:'Settings',exact:true}).click();await page.screenshot({path:'windows-private-settings.png'});
   writeFileSync('windows-private-upgrade.json',JSON.stringify({os,windows11,baseline:'0.1.3',migration:'0.2.0',target:'0.2.1',actualSettingsUpdate:true,authenticatedDriveDownloads:true,profileAndConnectionsPreserved:true,backupVerified:true,automaticReopenAcknowledged:true,modifiedSourcePreserved:true},null,2));
  }
+}catch(error){
+ if(page&&!page.isClosed()){try{await page.screenshot({path:'windows-private-in-app-failure.png'});const info=await page.evaluate(()=>window.householdDesktop?.updateInfo());console.log('Update failure state '+JSON.stringify(info));}catch{}}
+ throw error;
 }finally{await close();spawnSync('taskkill.exe',['/F','/IM','Ostrow Clan.exe'],{stdio:'ignore'});}
